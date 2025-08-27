@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <title>شحن جواهر فري فاير - تجريبي</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    :root{--bg:#0b0b0d;--panel:#111217;--accent:#ffcc00;--muted:#9aa0a6}
+    body{font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:#fff;margin:0;padding:20px;display:flex;justify-content:center}
+    .card{width:100%;max-width:760px;background:var(--panel);border-radius:12px;padding:20px;box-shadow:0 6px 20px rgba(0,0,0,.6)}
+    h1{margin:0 0 8px;color:var(--accent)}
+    p.sub{color:var(--muted);margin-top:4px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    #userInfo{display:flex;gap:12px;align-items:center}
+    #avatar{width:44px;height:44px;border-radius:50%;background:#222;display:inline-block}
+    button{background:var(--accent);border:none;color:#000;padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer}
+    button.ghost{background:transparent;color:var(--accent);border:1px solid rgba(255,204,0,.18)}
+    .center{display:flex;flex-direction:column;align-items:center}
+    .gems{font-size:28px;font-weight:700;color:var(--accent);margin:8px 0}
+    .controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+    .progress-wrap{width:80%;max-width:560px;margin:14px auto;background:#222;border-radius:10px;overflow:hidden;display:none}
+    .bar{height:18px;width:0%;background:var(--accent);text-align:center;color:#000;font-weight:700;line-height:18px}
+    .small{font-size:13px;color:var(--muted)}
+    .row{display:flex;gap:10px;align-items:center;justify-content:center}
+    .redeem{display:flex;gap:8px;justify-content:center;margin-top:12px}
+    input[type="text"]{padding:8px;border-radius:8px;border:1px solid #2a2a2f;background:transparent;color:#fff}
+    .admin{margin-top:16px;border-top:1px dashed #222;padding-top:12px}
+    .note{color:#f3f3f3;opacity:.9}
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="top">
+      <div>
+        <h1>شحن جواهر (تجريبي)</h1>
+        <p class="sub">هذا موقع تجريبي لحفظ الجواهر، لا يشحن جوهراً حقيقياً.</p>
+      </div>
+      <div id="userInfo">
+        <div id="avatar"></div>
+        <div id="nameEmail" style="text-align:left">
+          <div id="displayName" class="small">غير مسجل</div>
+          <div id="displayEmail" class="small" style="opacity:.7"></div>
+        </div>
+        <div id="authButtons">
+          <button id="signInBtn">تسجيل بالدخول (Google)</button>
+          <button id="signOutBtn" class="ghost" style="display:none">تسجيل الخروج</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="center" style="margin-top:20px">
+      <div class="note">عدد الجواهر التي تملكها محفوظة في حسابك (Firestore)</div>
+      <div class="gems" id="gemsCount">0 💎</div>
+
+      <div class="controls">
+        <button id="watchAdBtn">🎥 شاهد إعلان</button>
+        <button id="dailyBtn" class="ghost">🎁 مكافأة يومية</button>
+      </div>
+
+      <div class="progress-wrap" id="progressWrap">
+        <div class="bar" id="progressBar">0%</div>
+      </div>
+
+      <div class="redeem">
+        <input id="redeemInput" placeholder="أدخل كود الاسترداد" />
+        <button id="redeemBtn" class="ghost">استرداد</button>
+      </div>
+
+      <div class="small" style="margin-top:12px">آخر عملية: <span id="lastAction">-</span></div>
+    </div>
+
+    <div class="admin" id="adminPanel" style="display:none">
+      <div class="small">لوحة مدير (أنشئ أكواد استرداد)</div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <input id="newCodeInput" placeholder="كود جديد (مثال: FREE100)" />
+        <input id="newCodeValue" placeholder="قيمة الجواهر (رقم)" style="width:120px" />
+        <button id="createCodeBtn">إنشاء كود</button>
+        <button id="listCodesBtn" class="ghost">قائمة الأكواد</button>
+      </div>
+      <div id="codesList" style="margin-top:8px"></div>
+    </div>
+  </div>
+
+  <!-- Firebase SDKs -->
+  <!-- ضع هنا إعدادات Firebase الخاصة بك كما شرحت في الخطوات أدناه -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+  <script>
+    /***************************
+     *  1) ضع إعدادات Firebase هنا
+     * اذهب إلى console.firebase.google.com -> مشروع جديد -> إعدادات المشروع -> إضافة تطبيق ويب
+     * ثم انسخ config وألصقه مكان الحقول أدناه
+     ***************************/
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "SENDER_ID",
+      appId: "APP_ID"
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    // عناصر DOM
+    const signInBtn = document.getElementById('signInBtn');
+    const signOutBtn = document.getElementById('signOutBtn');
+    const displayNameEl = document.getElementById('displayName');
+    const displayEmailEl = document.getElementById('displayEmail');
+    const avatarEl = document.getElementById('avatar');
+    const gemsCountEl = document.getElementById('gemsCount');
+    const watchAdBtn = document.getElementById('watchAdBtn');
+    const progressWrap = document.getElementById('progressWrap');
+    const progressBar = document.getElementById('progressBar');
+    const lastActionEl = document.getElementById('lastAction');
+    const dailyBtn = document.getElementById('dailyBtn');
+    const redeemInput = document.getElementById('redeemInput');
+    const redeemBtn = document.getElementById('redeemBtn');
+    const adminPanel = document.getElementById('adminPanel');
+    const createCodeBtn = document.getElementById('createCodeBtn');
+    const newCodeInput = document.getElementById('newCodeInput');
+    const newCodeValue = document.getElementById('newCodeValue');
+    const listCodesBtn = document.getElementById('listCodesBtn');
+    const codesList = document.getElementById('codesList');
+
+    let currentUser = null;
+    let userDocRef = null;
+    let isAdmin = false; // استخدم حقل في Firestore لتعيين المدير
+
+    // تابع للحفظ/القراءة من Firestore
+    async function initUser(uid, profile) {
+      userDocRef = db.collection('users').doc(uid);
+      const snap = await userDocRef.get();
+      if (!snap.exists) {
+        await userDocRef.set({
+          name: profile.displayName || 'مستخدم',
+          email: profile.email || '',
+          gems: 0,
+          lastDaily: null,
+          lastAction: null,
+          isAdmin: false
+        });
+      }
+      // استمع لتحديثات المستخدم
+      userDocRef.onSnapshot(doc => {
+        const data = doc.data();
+        gemsCountEl.innerText = (data.gems || 0) + ' 💎';
+        lastActionEl.innerText = data.lastAction || '-';
+        displayNameEl.innerText = data.name || 'مستخدم';
+        displayEmailEl.innerText = data.email || '';
+        avatarEl.style.backgroundImage = data.avatarUrl ? `url(${data.avatarUrl})` : 'none';
+        isAdmin = !!data.isAdmin;
+        adminPanel.style.display = isAdmin ? 'block' : 'none';
+      });
+    }
+
+    // تسجيل الدخول بواسطة Google
+    signInBtn.addEventListener('click', async () => {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      try {
+        const res = await auth.signInWithPopup(provider);
+        currentUser = res.user;
+        await initUser(currentUser.uid, { displayName: currentUser.displayName, email: currentUser.email, avatarUrl: currentUser.photoURL });
+        signInBtn.style.display = 'none';
+        signOutBtn.style.display = 'inline-block';
+      } catch (e) {
+        alert('فشل تسجيل الدخول: ' + e.message);
+      }
+    });
+
+    // تسجيل الخروج
+    signOutBtn.addEventListener('click', async () => {
+      await auth.signOut();
+      currentUser = null;
+      signInBtn.style.display = 'inline-block';
+      signOutBtn.style.display = 'none';
+      displayNameEl.innerText = 'غير مسجل';
+      displayEmailEl.innerText = '';
+      avatarEl.style.backgroundImage = 'none';
+      gemsCountEl.innerText = '0 💎';
+    });
+
+    // راقب حالة المصادقة عند تحميل الصفحة
+    auth.onAuthStateChanged(async user => {
+      if (user) {
+        currentUser = user;
+        await initUser(user.uid, { displayName: user.displayName, email: user.email, avatarUrl: user.photoURL });
+        signInBtn.style.display = 'none';
+        signOutBtn.style.display = 'inline-block';
+      }
+    });
+
+    // محاكاة مشاهدة إعلان
+    watchAdBtn.addEventListener('click', async () => {
+      if (!currentUser) { alert('يجب تسجيل الدخول أولاً'); return; }
+      watchAdBtn.disabled = true;
+      progressWrap.style.display = 'block';
+      let p = 0;
+      const t = setInterval(() => {
+        p += 5 + Math.floor(Math.random()*8); // تقدم متغير لواقعية
+        if (p > 100) p = 100;
+        progressBar.style.width = p + '%';
+        progressBar.innerText = p + '%';
+        if (p >= 100) {
+          clearInterval(t);
+          progressWrap.style.display = 'none';
+          progressBar.style.width = '0%';
+          progressBar.innerText = '0%';
+          watchAdBtn.disabled = false;
+          grantGems(1, 'مشاهدة إعلان');
+        }
+      }, 300);
+    });
+
+    // منح جواهر وتسجيل آخر إجراء
+    async function grantGems(amount, reason) {
+      if (!userDocRef) return;
+      await db.runTransaction(async tx => {
+        const doc = await tx.get(userDocRef);
+        const data = doc.data();
+        const newGems = (data.gems || 0) + amount;
+        tx.update(userDocRef, {
+          gems: newGems,
+          lastAction: `${reason} (+${amount}) — ${new Date().toLocaleString()}`
+        });
+      });
+    }
+
+    // مكافأة يومية (مرة كل 24 ساعة)
+    dailyBtn.addEventListener('click', async () => {
+      if (!currentUser) { alert('يجب تسجيل الدخول أولاً'); return; }
+      const doc = await userDocRef.get();
+      const data = doc.data();
+      const last = data.lastDaily ? new Date(data.lastDaily.toDate()) : null;
+      const now = new Date();
+      if (last && (now - last) < (24*60*60*1000)) {
+        const hoursLeft = Math.ceil(((24*60*60*1000) - (now - last)) / (60*60*1000));
+        alert('المكافأة اليومية مُستخدمة. حاول لاحقًا بعد ~' + hoursLeft + ' ساعة');
+        return;
+      }
+      // منح مكافأة يومية (مثلاً 5 جواهر)
+      await userDocRef.update({
+        lastDaily: firebase.firestore.Timestamp.fromDate(now)
+      });
+      await grantGems(5, 'مكافأة يومية');
+      alert('تم منحك 5 جواهر كمكافأة يومية 🎉');
+    });
+
+    // كود الاسترداد
+    redeemBtn.addEventListener('click', async () => {
+      const code = (redeemInput.value || '').trim();
+      if (!code) return alert('أدخل الكود');
+      const codeRef = db.collection('codes').doc(code);
+      const snap = await codeRef.get();
+      if (!snap.exists) return alert('الكود غير صالح');
+      const data = snap.data();
+      if (data.redeemedBy && data.redeemedBy.includes(currentUser.uid)) {
+        return alert('لقد استخدمت هذا الكود سابقًا');
+      }
+      // منح القيمة وتحديث سجل الاستخدام
+      await db.runTransaction(async tx => {
+        const userDoc = await tx.get(userDocRef);
+        const udata = userDoc.data();
+        const newGems = (udata.gems || 0) + (data.value || 0);
+        tx.update(userDocRef, { gems: newGems, lastAction: `استخدام كود ${code} (+${data.value}) — ${new Date().toLocaleString()}` });
+        const codeDoc = await tx.get(codeRef);
+        const used = codeDoc.data().redeemedBy || [];
+        used.push(currentUser.uid);
+        tx.update(codeRef, { redeemedBy: used });
+      });
+      alert('تم استرداد الكود! حصلت على ' + data.value + ' جواهر');
+      redeemInput.value = '';
+    });
+
+    // إنشاء أكواد (لوحة المدير)
+    createCodeBtn.addEventListener('click', async () => {
+      if (!isAdmin) return alert('مطلوب صلاحيات المدير');
+      const c = (newCodeInput.value || '').trim();
+      const v = parseInt(newCodeValue.value || '0', 10);
+      if (!c || !v) return alert('أدخل كود وقيمة صحيحة');
+      await db.collection('codes').doc(c).set({
+        value: v,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+        redeemedBy: []
+      });
+      alert('تم إنشاء الكود ' + c);
+      newCodeInput.value = '';
+      newCodeValue.value = '';
+    });
+
+    listCodesBtn.addEventListener('click', async () => {
+      if (!isAdmin) return;
+      const snaps = await db.collection('codes').orderBy('createdAt','desc').limit(50).get();
+      codesList.innerHTML = '';
+      snaps.forEach(d => {
+        const x = d.data();
+        const div = document.createElement('div');
+        div.className = 'small';
+        div.style.marginTop='6px';
+        div.innerText = `${d.id} → قيمة: ${x.value} → مستخدمون: ${(x.redeemedBy||[]).length}`;
+        codesList.appendChild(div);
+      });
+    });
+
+    // تحذير أمني بسيط: تقييد عمليات الإدارة يجب أن تُدار عبر قواعد Firestore (security rules)
+  </script>
+</body>
+</html>
